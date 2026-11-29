@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="沉眠符咒">
-<link rel="manifest" href="manifest.json?v=20261130b">
-<link rel="apple-touch-icon" href="icon-192.png?v=20261130b">
+<link rel="manifest" href="manifest.json?v=20261130c">
+<link rel="apple-touch-icon" href="icon-192.png?v=20261130c">
 <title>💤 沉眠符咒 - 金币系统+银行系统</title>
-<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261130b" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261130c" crossorigin="anonymous"></script>
 <style>
 /* ===== CSS 变量 ===== */
 :root {
@@ -759,11 +759,7 @@ function migratePer100ExchangeCosts() {
 // 物品计价说明文字
 function describeItem(item) {
   if (item.kind === 'flat') return `${item.cost}分`;
-  if (item.kind === 'per100') {
-    const per = Number(item.per) || 0;
-    const per10 = per > 0 ? +(per / 10).toFixed(2) : 0;
-    return `每10元消耗${per10}积分，不足10元按${per10}积分计`;
-  }
+  if (item.kind === 'per100') return ''; // 不再显示计价提示行
   if (item.kind === 'tiered') {
     return (item.tiers || []).map((t, i, arr) => {
       const isLast = i === arr.length - 1;
@@ -3044,10 +3040,11 @@ function renderExchangeTree() {
 
   items.forEach(it => {
     const needsAmt = it.kind !== 'flat';
+    const desc = describeItem(it);
     html += `<div class="ex-item">
       <div class="ex-item-head">
         <span class="ex-name">${it.name}</span>
-        <span class="ex-desc">${describeItem(it)}</span>
+        ${desc ? `<span class="ex-desc">${desc}</span>` : ''}
       </div>
       <div class="ex-item-actions">
         ${needsAmt ? `<input type="number" id="exAmt_${it.id}" min="0" placeholder="金额(元)" style="width:78px;font-size:0.8rem;">` : ''}
@@ -3095,7 +3092,7 @@ function renderExchangeEditorHtml() {
     <div class="form-row"><label>计价方式</label>
       <select id="exEdKind" onchange="exchangeEditor.kind=this.value; renderExchangeTree();">
         <option value="flat" ${e.kind === 'flat' ? 'selected' : ''}>固定分</option>
-        <option value="per100" ${e.kind === 'per100' ? 'selected' : ''}>每10元消耗积分</option>
+        <option value="per100" ${e.kind === 'per100' ? 'selected' : ''}>每10元消耗</option>
         <option value="tiered" ${e.kind === 'tiered' ? 'selected' : ''}>按金额分档</option>
       </select>
     </div>
@@ -4128,7 +4125,7 @@ window.addEventListener('storage', function(e) {
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=20261130b').catch(function (e) {
+    navigator.serviceWorker.register('sw.js?v=20261130c').catch(function (e) {
       console.warn('Service Worker 注册失败:', e);
     });
   });
