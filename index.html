@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="沉眠符咒">
-<link rel="manifest" href="manifest.json?v=20261130a">
-<link rel="apple-touch-icon" href="icon-192.png?v=20261130a">
+<link rel="manifest" href="manifest.json?v=20261130b">
+<link rel="apple-touch-icon" href="icon-192.png?v=20261130b">
 <title>💤 沉眠符咒 - 金币系统+银行系统</title>
-<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261130a" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261130b" crossorigin="anonymous"></script>
 <style>
 /* ===== CSS 变量 ===== */
 :root {
@@ -704,7 +704,7 @@ const INITIAL_TENACITY = 4;
 // 月度初值: 7月=-1519
 const MONTH_INITIALS = { 7: -1519 };
 
-// 兑换树默认物品（kind: flat 固定分 / per100 每100元消耗 / tiered 按金额分档）
+// 兑换树默认物品（kind: flat 固定分 / per100 每10元消耗积分（内部按每100元存储 ×10）/ tiered 按金额分档）
 const DEFAULT_EXCHANGE_ITEMS = [
   { id: 'ex1', name: '炸排骨/炸鸡柳/狼牙土豆', kind: 'flat', cost: 5, per: 0, tiers: [] },
   { id: 'ex2', name: '买个盲盒', kind: 'tiered', cost: 0, per: 0, tiers: [ { upTo: 100, cost: 20 }, { upTo: Infinity, cost: 30 } ] },
@@ -761,8 +761,8 @@ function describeItem(item) {
   if (item.kind === 'flat') return `${item.cost}分`;
   if (item.kind === 'per100') {
     const per = Number(item.per) || 0;
-    const sample = per > 0 ? `（51元=${computeExchangeCost(item, 51)}分）` : '';
-    return `每100元消耗${per}分，按实际金额向上取整${sample}`;
+    const per10 = per > 0 ? +(per / 10).toFixed(2) : 0;
+    return `每10元消耗${per10}积分，不足10元按${per10}积分计`;
   }
   if (item.kind === 'tiered') {
     return (item.tiers || []).map((t, i, arr) => {
@@ -3095,12 +3095,12 @@ function renderExchangeEditorHtml() {
     <div class="form-row"><label>计价方式</label>
       <select id="exEdKind" onchange="exchangeEditor.kind=this.value; renderExchangeTree();">
         <option value="flat" ${e.kind === 'flat' ? 'selected' : ''}>固定分</option>
-        <option value="per100" ${e.kind === 'per100' ? 'selected' : ''}>每100元消耗</option>
+        <option value="per100" ${e.kind === 'per100' ? 'selected' : ''}>每10元消耗积分</option>
         <option value="tiered" ${e.kind === 'tiered' ? 'selected' : ''}>按金额分档</option>
       </select>
     </div>
     ${e.kind === 'flat' ? `<div class="form-row"><label>消耗(分)</label><input type="number" id="exEdCost" value="${e.cost}" oninput="exchangeEditor.cost=Number(this.value)" style="width:84px;"></div>` : ''}
-    ${e.kind === 'per100' ? `<div class="form-row"><label>每100元消耗(分)</label><input type="number" id="exEdPer" value="${e.per}" oninput="exchangeEditor.per=Number(this.value)" style="width:84px;"></div>` : ''}
+    ${e.kind === 'per100' ? `<div class="form-row"><label>每10元消耗(积分)</label><input type="number" id="exEdPer" value="${e.per}" step="0.1" oninput="exchangeEditor.per=Number(this.value)" style="width:84px;"></div>` : ''}
     ${e.kind === 'tiered' ? `<div class="ex-tiers"><div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:4px;">档位（上限留空=无上限）：</div>${tierHtml}<button class="ex-btn ghost" onclick="exEditorAddTier()">+ 添加档位</button></div>` : ''}
     <div class="form-row" style="margin-top:10px;gap:8px;">
       <button class="ex-btn" onclick="saveExchangeEditor()">保存</button>
@@ -3149,14 +3149,15 @@ function openExchangeEditor(itemId) {
     exchangeEditor = {
       mode: 'edit', id: itemId,
       name: it.name, kind: it.kind,
-      cost: it.cost || 0, per: it.per || 0,
+      cost: it.cost || 0,
+      per: it.kind === 'per100' ? +((Number(it.per) || 0) / 10).toFixed(4) : (it.per || 0),
       tiers: (it.tiers || []).map(t => ({ upTo: t.upTo, cost: t.cost }))
     };
   } else {
     exchangeEditor = {
       mode: 'new', id: null,
       name: '', kind: 'flat',
-      cost: 5, per: 10,
+      cost: 5, per: 1,
       tiers: [ { upTo: 100, cost: 10 }, { upTo: Infinity, cost: 20 } ]
     };
   }
@@ -3176,7 +3177,8 @@ function saveExchangeEditor() {
   if (kind === 'flat') {
     item.cost = Number(document.getElementById('exEdCost').value) || 0;
   } else if (kind === 'per100') {
-    item.per = Number(document.getElementById('exEdPer').value) || 0;
+    // 编辑器以“每10元消耗积分”为单位，内部存储统一换算成每100元积分
+    item.per = +((Number(document.getElementById('exEdPer').value) || 0) * 10).toFixed(4);
   } else if (kind === 'tiered') {
     item.tiers = exchangeEditor.tiers.map(t => ({ upTo: (t.upTo >= 1e9 ? Infinity : Number(t.upTo)), cost: Number(t.cost) || 0 }));
     if (!item.tiers.length) { showToast('请至少添加一个档位'); return; }
@@ -4126,7 +4128,7 @@ window.addEventListener('storage', function(e) {
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=20261130a').catch(function (e) {
+    navigator.serviceWorker.register('sw.js?v=20261130b').catch(function (e) {
       console.warn('Service Worker 注册失败:', e);
     });
   });
