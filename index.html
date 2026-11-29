@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="沉眠符咒">
-<link rel="manifest" href="manifest.json?v=20261126b">
-<link rel="apple-touch-icon" href="icon-192.png?v=20261126b">
+<link rel="manifest" href="manifest.json?v=20261130a">
+<link rel="apple-touch-icon" href="icon-192.png?v=20261130a">
 <title>💤 沉眠符咒 - 金币系统+银行系统</title>
-<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261126b" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261130a" crossorigin="anonymous"></script>
 <style>
 /* ===== CSS 变量 ===== */
 :root {
@@ -716,7 +716,14 @@ const DEFAULT_EXCHANGE_ITEMS = [
 // 计算某物品在给定金额下的消耗金币数
 function computeExchangeCost(item, amount) {
   if (item.kind === 'flat') return Number(item.cost) || 0;
-  if (item.kind === 'per100') return Math.ceil((Number(amount) || 0) / 100) * (Number(item.per) || 0);
+  if (item.kind === 'per100') {
+    // 按实际金额精确到个位金币，向上取整（例：51元 × 10分/100元 = 5.1 → 6）
+    // 减去 1e-9 抵消浮点误差（如 30×10/100 = 3.0000000000000004 不应进位成 4）
+    const amt = Number(amount) || 0;
+    const per = Number(item.per) || 0;
+    if (amt <= 0) return 0;
+    return Math.ceil((amt * per) / 100 - 1e-9);
+  }
   if (item.kind === 'tiered') {
     const amt = Number(amount) || 0;
     const ts = item.tiers || [];
@@ -728,10 +735,35 @@ function computeExchangeCost(item, amount) {
   return 0;
 }
 
+// 历史兑换记录重算：所有「每100元」类物品（如买点谷子）按新规则精确到个位向上取整。
+// 幂等：只改与当前规则不符的记录，不触碰初始金币堆（INITIAL_COIN_PILE）。
+function migratePer100ExchangeCosts() {
+  const per100Items = (store._exchangeItems || []).filter(it => it.kind === 'per100');
+  if (!per100Items.length) return false;
+  let changed = false;
+  for (const key in store) {
+    if (key.startsWith('_') || !/^\d{4}-\d{2}-\d{2}$/.test(key)) continue;
+    const day = store[key];
+    if (!day || !Array.isArray(day.exchangeTree)) continue;
+    for (const r of day.exchangeTree) {
+      if (!r || r.amount === null || r.amount === undefined || r.amount === '') continue;
+      const it = per100Items.find(x => x.id === r.itemId) || per100Items.find(x => x.name === r.name);
+      if (!it) continue;
+      const nc = computeExchangeCost(it, r.amount);
+      if (r.cost !== nc) { r.cost = nc; changed = true; }
+    }
+  }
+  return changed;
+}
+
 // 物品计价说明文字
 function describeItem(item) {
   if (item.kind === 'flat') return `${item.cost}分`;
-  if (item.kind === 'per100') return `每100元消耗${item.per}分`;
+  if (item.kind === 'per100') {
+    const per = Number(item.per) || 0;
+    const sample = per > 0 ? `（51元=${computeExchangeCost(item, 51)}分）` : '';
+    return `每100元消耗${per}分，按实际金额向上取整${sample}`;
+  }
   if (item.kind === 'tiered') {
     return (item.tiers || []).map((t, i, arr) => {
       const isLast = i === arr.length - 1;
@@ -910,6 +942,10 @@ function loadStore() {
     const d = store[key];
     if (d && !isRealDayData(d)) { delete store[key]; _fixedTen = true; }
   }
+  // 自愈：兑换树「每100元」类物品（如买点谷子）的历史记录，统一按“精确到个位、向上取整”重算。
+  // 例：51元旧算法减10枚 → 新算法减6枚。只改记录里的 cost，不动初始金币堆。
+  if (migratePer100ExchangeCosts()) _fixedTen = true;
+
   // 无条件保证迁移：用“净化后”的当前状态重写一次 localStorage（派生值/幽灵天会被落盘前剥离）。
   // 不再依赖“是否检测到变化”——避免残留值碰巧相等时漏掉重写、导致自检一直报警。
   // saveStore 内部会跳过“内容未变”的写入，因此多标签页不会互相触发死循环。
@@ -4090,7 +4126,7 @@ window.addEventListener('storage', function(e) {
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=20261126b').catch(function (e) {
+    navigator.serviceWorker.register('sw.js?v=20261130a').catch(function (e) {
       console.warn('Service Worker 注册失败:', e);
     });
   });
