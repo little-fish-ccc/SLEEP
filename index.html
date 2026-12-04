@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="沉眠符咒">
-<link rel="manifest" href="manifest.json?v=20261130c">
-<link rel="apple-touch-icon" href="icon-192.png?v=20261130c">
+<link rel="manifest" href="manifest.json?v=20261204a">
+<link rel="apple-touch-icon" href="icon-192.png?v=20261204a">
 <title>💤 沉眠符咒 - 金币系统+银行系统</title>
-<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261130c" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261204a" crossorigin="anonymous"></script>
 <style>
 /* ===== CSS 变量 ===== */
 :root {
@@ -143,6 +143,25 @@ input[type="number"], input[type="text"], select {
 input[type="number"]:focus, input[type="text"]:focus, select:focus { border-color: var(--accent); }
 input[type="number"] { width: 70px; }
 select { min-width: 80px; }
+/* 兑换树编辑器的计价方式：固定宽度 + 单行完整显示 */
+#exEdKind {
+  width: 150px;
+  min-width: 150px;
+  max-width: 150px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* iOS/Safari 对 font-size < 16px 的表单控件会自动放大字号，导致下拉框文字比标签大一圈。
+   这里把移动端表单控件统一到 16px，避免系统缩放，同时保证选项名称一行放得下。 */
+@media (max-width: 600px) {
+  .form-row input[type="number"],
+  .form-row input[type="text"],
+  .form-row select,
+  #exEdKind {
+    font-size: 16px;
+    line-height: 1.25;
+  }
+}
 
 .radio-group { display: flex; gap: 12px; }
 .radio-group label { cursor: pointer; font-size: 0.82rem; color: var(--text-dim); }
@@ -4125,7 +4144,7 @@ window.addEventListener('storage', function(e) {
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=20261130c').catch(function (e) {
+    navigator.serviceWorker.register('sw.js?v=20261204a').catch(function (e) {
       console.warn('Service Worker 注册失败:', e);
     });
   });
