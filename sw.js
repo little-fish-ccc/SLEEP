@@ -1,5 +1,5 @@
 // 沉眠符咒 Service Worker —— 应用壳缓存（离线可用）
-const VERSION = '20261130c';
+const VERSION = '20261204a';
 const CACHE = 'shenmian-shell-' + VERSION;
 const ASSETS = [
   './',
