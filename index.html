@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="沉眠符咒">
-<link rel="manifest" href="manifest.json?v=20261204a">
-<link rel="apple-touch-icon" href="icon-192.png?v=20261204a">
+<link rel="manifest" href="manifest.json?v=20261204b">
+<link rel="apple-touch-icon" href="icon-192.png?v=20261204b">
 <title>💤 沉眠符咒 - 金币系统+银行系统</title>
-<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261204a" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261204b" crossorigin="anonymous"></script>
 <style>
 /* ===== CSS 变量 ===== */
 :root {
@@ -127,9 +127,13 @@ body {
 .sub-body.open { display: block; }
 
 /* 身份回顾 */
-.review-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; margin-top: 4px; }
-.review-table th { padding: 5px 6px; text-align: center; color: var(--text-muted); border-bottom: 1px solid var(--border); font-weight: 600; white-space: nowrap; }
-.review-table td { padding: 5px 6px; border-bottom: 1px solid rgba(58,51,88,0.3); }
+.review-table-wrap { margin: 4px -8px 0; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.review-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+.review-table th { padding: 5px 3px; text-align: center; color: var(--text-muted); border-bottom: 1px solid var(--border); font-weight: 600; white-space: nowrap; font-size: 0.72rem; }
+.review-table td { padding: 5px 3px; border-bottom: 1px solid rgba(58,51,88,0.3); }
+/* 名称列（身份名）禁止换行，避免「炼金术士」被拆成两行 */
+.review-table th:nth-child(2),
+.review-table td:nth-child(2) { white-space: nowrap; }
 .review-table tbody tr:last-child td { border-bottom: none; }
 
 /* ===== 表单元素 ===== */
@@ -2417,10 +2421,10 @@ function renderIdentityReview(system) {
       本周自选身份：${usedDate ? `已使用（${usedDate.slice(5).replace('-', '月')}日）` : '未使用'}
     </div>`;
   }
-  body.innerHTML = `<table class="review-table">
+  body.innerHTML = `<div class="review-table-wrap"><table class="review-table">
     <thead><tr><th>序号</th><th>名称</th><th>扮演成功次数</th><th>扮演失败次数</th></tr></thead>
     <tbody>${rows}</tbody>
-  </table>${extra}`;
+  </table></div>${extra}`;
 }
 
 // ===== UI 渲染 =====
@@ -4144,7 +4148,7 @@ window.addEventListener('storage', function(e) {
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=20261204a').catch(function (e) {
+    navigator.serviceWorker.register('sw.js?v=20261204b').catch(function (e) {
       console.warn('Service Worker 注册失败:', e);
     });
   });
