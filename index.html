@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="沉眠符咒">
-<link rel="manifest" href="manifest.json?v=20261204b">
-<link rel="apple-touch-icon" href="icon-192.png?v=20261204b">
+<link rel="manifest" href="manifest.json?v=20261206a">
+<link rel="apple-touch-icon" href="icon-192.png?v=20261206a">
 <title>💤 沉眠符咒 - 金币系统+银行系统</title>
-<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261204b" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261206a" crossorigin="anonymous"></script>
 <style>
 /* ===== CSS 变量 ===== */
 :root {
@@ -476,6 +476,37 @@ select { min-width: 80px; }
 .ex-editor { background: rgba(0,0,0,0.18); border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 8px; }
 .ex-tiers { margin-top: 6px; }
 .ex-tier-row { display: flex; align-items: center; gap: 4px; font-size: 0.76rem; margin-bottom: 4px; flex-wrap: wrap; }
+
+/* ===== 星星补偿（两项都未完成时临时出现） ===== */
+.star-boost {
+  border: 1px dashed rgba(255, 215, 0, 0.45);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background: rgba(255, 215, 0, 0.035);
+}
+.star-boost-toggle {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; padding: 0; border: none; background: none;
+  color: var(--gold); font-family: inherit; font-size: 0.86rem; font-weight: 600;
+  text-align: left; cursor: pointer;
+}
+.star-boost-arrow { font-size: 0.7rem; color: var(--gold-dim); transition: transform 0.3s; }
+.star-boost.open .star-boost-arrow { transform: rotate(90deg); }
+.star-boost-sum { margin-left: auto; font-size: 0.76rem; font-weight: 400; color: var(--text-muted); }
+.star-boost-body { display: none; margin-top: 10px; }
+.star-boost.open .star-boost-body { display: block; }
+.star-boost-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.82rem; color: var(--text-dim); }
+.star-boost-row input {
+  width: 76px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 7px;
+  background: var(--bg-input); color: var(--text); font-size: 0.9rem; outline: none;
+}
+.star-boost-row input:focus { border-color: var(--gold-dim); }
+.star-boost-hint { margin-top: 6px; font-size: 0.72rem; color: var(--text-muted); line-height: 1.55; }
+.star-boost-coin { margin-top: 6px; font-size: 0.82rem; font-weight: 600; color: var(--gold); }
+@media (max-width: 600px) {
+  .star-boost-row input { font-size: 16px; line-height: 1.25; }
+}
 </style>
 </head>
 <body>
@@ -587,6 +618,24 @@ select { min-width: 80px; }
             <span class="sub-toggle" id="preIdReviewToggle">▶</span>📜 身份回顾
           </div>
           <div class="sub-body" id="preIdReviewBody"></div>
+        </div>
+      </div>
+
+      <!-- 1.35 星星补偿（沉眠符咒与前置身份都未完成时才出现） -->
+      <div class="star-boost" id="starBoostModule" style="display:none;">
+        <button type="button" class="star-boost-toggle" onclick="toggleStarBoost()">
+          <span class="star-boost-arrow" id="starBoostArrow">▶</span>
+          <span>⭐ 没关系，我还有星星</span>
+          <span class="star-boost-sum" id="starBoostSum"></span>
+        </button>
+        <div class="star-boost-body" id="starBoostBody">
+          <div class="star-boost-row">
+            <label for="starCount">今天获得几颗星星：</label>
+            <input type="number" id="starCount" min="0" max="5" step="1" inputmode="numeric" placeholder="0-5" oninput="onStarCountChange()">
+            <span>颗</span>
+          </div>
+          <div class="star-boost-hint">每颗星星兑换 0.1 金币，每天最多 5 颗（0.5 金币）</div>
+          <div class="star-boost-coin" id="starCoinDisplay"></div>
         </div>
       </div>
 
@@ -1140,6 +1189,8 @@ function initDayData(dateStr) {
   // 时光穿越技能当日数据
   if (d.timeTravel === undefined) d.timeTravel = { roll: '', result: '', butterfly: '' };
   if (d.exchangeTree === undefined) d.exchangeTree = [];
+  // 星星补偿：当日获得的星星颗数（0-5），仅沉眠符咒与前置身份都失败时计入金币
+  if (d.starCount === undefined) d.starCount = 0;
   saveStore();
 }
 
@@ -1160,8 +1211,28 @@ function calcTotalCoinPile() {
     if (d.exchangeTree) {
       for (const s of d.exchangeTree) total -= (s.cost || 0);
     }
+    // 星星补偿：仅沉眠符咒与前置身份都判「否」时计入
+    if (d.starCount && isStarBoostEligible(d)) {
+      total += clampStarCount(d.starCount) / 10;
+    }
   }
-  return total;
+  return Math.round(total * 100) / 100;
+}
+
+// 星星补偿：沉眠符咒与前置身份都勾选「未完成（否）」时才可用
+function isStarBoostEligible(data) {
+  return !!data && data.sleepSuccess === 'no' && data.preIdSuccess === 'no';
+}
+// 星星颗数：0-5 的整数，每天最多兑换 0.5 金币
+function clampStarCount(v) {
+  let n = Math.floor(Number(v) || 0);
+  if (!isFinite(n)) n = 0;
+  return Math.max(0, Math.min(5, n));
+}
+function calcStarCoin(dateStr) {
+  const d = store[dateStr];
+  if (!isStarBoostEligible(d)) return 0;
+  return clampStarCount(d.starCount) / 10;
 }
 
 function calcTodayCoin(dateStr) {
@@ -1171,7 +1242,8 @@ function calcTodayCoin(dateStr) {
   if (d.sleepSkillCoin) total += d.sleepSkillCoin;
   if (d.choreCoin) total += d.choreCoin;
   if (d.preIdCoin) total += d.preIdCoin;
-  return total;
+  total += calcStarCoin(dateStr);
+  return Math.round(total * 100) / 100;
 }
 
 function calcSleepCoin(dateStr) {
@@ -2441,6 +2513,7 @@ function renderAll() {
   renderPreId();
   renderIdentityReview('sleep');
   renderIdentityReview('pre');
+  renderStarBoost();
   renderExchangeTree();
   renderSleepBank();
   renderTenacity();
@@ -2530,8 +2603,56 @@ function showCoinBreakdown() {
     ${skillRows}
     <div class="popup-row"><span>🧾 琐事固定术</span><span style="color:var(--gold)">${choreC >= 0 ? '+' : ''}${choreC}</span></div>
     <div class="popup-row"><span>⏳ 前置身份</span><span style="color:var(--gold)">${preIdC >= 0 ? '+' : ''}${preIdC}</span></div>
+    ${calcStarCoin(currentDate) > 0 ? `<div class="popup-row"><span>⭐ 没关系，我还有星星</span><span style="color:var(--gold)">+${fmtCoin(calcStarCoin(currentDate))}</span></div>` : ''}
     <button class="popup-close" onclick="closePopup()">关闭</button>
   `);
+}
+
+// ===== 星星补偿 =====
+function toggleStarBoost() {
+  const mod = $('starBoostModule');
+  if (mod) mod.classList.toggle('open');
+}
+
+function onStarCountChange() {
+  const el = $('starCount');
+  if (!el) return;
+  const d = getDayData(currentDate);
+  const raw = el.value;
+  if (raw === '') {
+    d.starCount = 0;
+  } else {
+    const n = clampStarCount(raw);
+    d.starCount = n;
+    if (String(n) !== raw) el.value = n;
+  }
+  saveStore();
+  renderStatsBar();
+  renderStarBoost();
+}
+
+let starBoostDate = null;
+function renderStarBoost() {
+  const mod = $('starBoostModule');
+  if (!mod) return;
+  const d = getDayData(currentDate);
+  const eligible = isStarBoostEligible(d);
+  // 仅当沉眠符咒和前置身份都「未完成」时临时出现
+  mod.style.display = eligible ? 'block' : 'none';
+  // 切换日期时默认收起，保留「点开才输入」的交互
+  if (starBoostDate !== currentDate) {
+    mod.classList.remove('open');
+    starBoostDate = currentDate;
+  }
+  if (!eligible) return;
+
+  const n = clampStarCount(d.starCount);
+  const input = $('starCount');
+  // 输入时不回写，避免打断正在输入的内容
+  if (document.activeElement !== input) input.value = n > 0 ? n : '';
+  const coin = n / 10;
+  $('starBoostSum').textContent = n > 0 ? `+${fmtCoin(coin)} 金币` : '';
+  $('starCoinDisplay').textContent = n > 0 ? `已计入今日获得金币与金币堆` : '';
 }
 
 // ===== 1.1 沉眠符咒渲染 =====
@@ -2804,6 +2925,7 @@ function onSleepSuccessChange() {
   saveStore();
   renderStatsBar();
   renderSleepRune();
+  renderStarBoost();
   renderIdentityReview('sleep');
 }
 
@@ -3283,6 +3405,7 @@ function onPreIdSuccessChange() {
   saveStore();
   renderStatsBar();
   renderPreId();
+  renderStarBoost();
   renderIdentityReview('pre');
 }
 
@@ -4148,7 +4271,7 @@ window.addEventListener('storage', function(e) {
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=20261204b').catch(function (e) {
+    navigator.serviceWorker.register('sw.js?v=20261206a').catch(function (e) {
       console.warn('Service Worker 注册失败:', e);
     });
   });
