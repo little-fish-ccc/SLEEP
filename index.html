@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="沉眠符咒">
-<link rel="manifest" href="manifest.json?v=20261206a">
-<link rel="apple-touch-icon" href="icon-192.png?v=20261206a">
+<link rel="manifest" href="manifest.json?v=20261206b">
+<link rel="apple-touch-icon" href="icon-192.png?v=20261206b">
 <title>💤 沉眠符咒 - 金币系统+银行系统</title>
-<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261206a" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261206b" crossorigin="anonymous"></script>
 <style>
 /* ===== CSS 变量 ===== */
 :root {
@@ -634,7 +634,7 @@ select { min-width: 80px; }
             <input type="number" id="starCount" min="0" max="5" step="1" inputmode="numeric" placeholder="0-5" oninput="onStarCountChange()">
             <span>颗</span>
           </div>
-          <div class="star-boost-hint">每颗星星兑换 0.1 金币，每天最多 5 颗（0.5 金币）</div>
+          <div class="star-boost-hint">每颗星星 = 0.1 星光，每 10 颗星光攒成 1 枚金币，凑满当天自动计入；每天最多 5 颗</div>
           <div class="star-boost-coin" id="starCoinDisplay"></div>
         </div>
       </div>
@@ -1197,6 +1197,7 @@ function initDayData(dateStr) {
 // ===== 金币计算 =====
 function calcTotalCoinPile() {
   let total = INITIAL_COIN_PILE;
+  const starLedger = buildStarLedger(currentDate);
   for (const key in store) {
     if (key.startsWith('_')) continue;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) continue;
@@ -1211,10 +1212,8 @@ function calcTotalCoinPile() {
     if (d.exchangeTree) {
       for (const s of d.exchangeTree) total -= (s.cost || 0);
     }
-    // 星星补偿：仅沉眠符咒与前置身份都判「否」时计入
-    if (d.starCount && isStarBoostEligible(d)) {
-      total += clampStarCount(d.starCount) / 10;
-    }
+    // 星光金币：只在攒满 1 枚的当天计入（整数）
+    if (starLedger.byDate[key]) total += starLedger.byDate[key].gain;
   }
   return Math.round(total * 100) / 100;
 }
@@ -1223,16 +1222,57 @@ function calcTotalCoinPile() {
 function isStarBoostEligible(data) {
   return !!data && data.sleepSuccess === 'no' && data.preIdSuccess === 'no';
 }
-// 星星颗数：0-5 的整数，每天最多兑换 0.5 金币
+// 星星颗数：0-5 的整数
 function clampStarCount(v) {
   let n = Math.floor(Number(v) || 0);
   if (!isFinite(n)) n = 0;
   return Math.max(0, Math.min(5, n));
 }
+
+// 星光台账：每 10 颗星光 = 1 枚金币。
+// 按日期顺序累计，攒满 10 颗就在「当天」记 1 枚金币，剩余零头自动结转到后面。
+// 返回 { byDate: { 日期: {gain, pieces[]} }, pending: 未凑满的星光颗数 }
+function buildStarLedger(uptoDate) {
+  const dates = Object.keys(store)
+    .filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k) && (!uptoDate || k <= uptoDate))
+    .sort();
+  const queue = [];      // [{date, count}] 尚未兑换的星光，按获得日期排队
+  let pending = 0;       // 未兑换的星光颗数
+  const byDate = {};
+
+  for (const date of dates) {
+    const d = store[date];
+    const n = isStarBoostEligible(d) ? clampStarCount(d.starCount) : 0;
+    if (n > 0) {
+      queue.push({ date: date, count: n });
+      pending += n;
+    }
+    // 攒满 10 颗即入账（每天最多 5 颗，正常情况下一天最多凑满 1 枚）
+    while (pending >= 10 && queue.length) {
+      let need = 10;
+      const pieces = [];
+      while (need > 0 && queue.length) {
+        const head = queue[0];
+        const take = Math.min(need, head.count);
+        pieces.push({ date: head.date, count: take });
+        head.count -= take;
+        need -= take;
+        if (head.count <= 0) queue.shift();
+      }
+      pending -= 10;
+      if (!byDate[date]) byDate[date] = { gain: 0, pieces: [] };
+      byDate[date].gain += 1;
+      byDate[date].pieces.push(pieces);
+    }
+  }
+  return { byDate: byDate, pending: pending };
+}
+
+// 某日到账的星光金币（整数枚，0 或 1）
 function calcStarCoin(dateStr) {
-  const d = store[dateStr];
-  if (!isStarBoostEligible(d)) return 0;
-  return clampStarCount(d.starCount) / 10;
+  const ledger = buildStarLedger(dateStr);
+  const rec = ledger.byDate[dateStr];
+  return rec ? rec.gain : 0;
 }
 
 function calcTodayCoin(dateStr) {
@@ -2597,15 +2637,40 @@ function showCoinBreakdown() {
     }
   }
 
+  const starC = calcStarCoin(currentDate);
   showPopup(`
     <h3>${currentDate === todayStr() ? '今日' : '该日'}金币分项</h3>
     <div class="popup-row"><span>💤 沉眠符咒</span><span style="color:var(--gold)">${sleepC >= 0 ? '+' : ''}${sleepC}</span></div>
     ${skillRows}
     <div class="popup-row"><span>🧾 琐事固定术</span><span style="color:var(--gold)">${choreC >= 0 ? '+' : ''}${choreC}</span></div>
     <div class="popup-row"><span>⏳ 前置身份</span><span style="color:var(--gold)">${preIdC >= 0 ? '+' : ''}${preIdC}</span></div>
-    ${calcStarCoin(currentDate) > 0 ? `<div class="popup-row"><span>⭐ 没关系，我还有星星</span><span style="color:var(--gold)">+${fmtCoin(calcStarCoin(currentDate))}</span></div>` : ''}
+    ${starC > 0 ? `<div class="popup-row" style="cursor:pointer;" onclick="showStarCoinDetail('${currentDate}')"><span>⭐ 星光金币</span><span style="color:var(--gold)">+${starC} ›</span></div>` : ''}
     <button class="popup-close" onclick="closePopup()">关闭</button>
   `);
+}
+
+// 星光金币来源：点击「⭐ 星光金币 +1」后按日期拆出 0.x 的构成
+function showStarCoinDetail(dateStr) {
+  const ledger = buildStarLedger(dateStr);
+  const rec = ledger.byDate[dateStr];
+  if (!rec) return;
+
+  const fmtDate = s => `${Number(s.slice(5, 7))}月${s.slice(8, 10)}日`;
+  let html = `<h3>⭐ 星光金币来源</h3>
+    <div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:8px;">每 10 颗星光兑换 1 枚金币，攒满当天入账</div>`;
+  rec.pieces.forEach((pieces, idx) => {
+    if (rec.gain > 1) {
+      html += `<div style="font-size:0.78rem;color:var(--text-dim);margin:6px 0 2px;">第 ${idx + 1} 枚</div>`;
+    }
+    // 同一天的星光合并展示
+    const map = {};
+    pieces.forEach(p => { map[p.date] = (map[p.date] || 0) + p.count; });
+    Object.keys(map).sort().forEach(dt => {
+      html += `<div class="popup-row"><span>${fmtCoin(map[dt] / 10)} 来自 ${fmtDate(dt)}</span><span style="color:var(--text-muted)">${map[dt]} 颗</span></div>`;
+    });
+  });
+  html += `<button class="popup-close" onclick="showCoinBreakdown()">返回</button>`;
+  showPopup(html);
 }
 
 // ===== 星星补偿 =====
@@ -2650,9 +2715,17 @@ function renderStarBoost() {
   const input = $('starCount');
   // 输入时不回写，避免打断正在输入的内容
   if (document.activeElement !== input) input.value = n > 0 ? n : '';
-  const coin = n / 10;
-  $('starBoostSum').textContent = n > 0 ? `+${fmtCoin(coin)} 金币` : '';
-  $('starCoinDisplay').textContent = n > 0 ? `已计入今日获得金币与金币堆` : '';
+  // 零碎星光不在界面显示金币金额，暗中累计；只有攒满 1 枚时才体现
+  const rec = buildStarLedger(currentDate).byDate[currentDate];
+  const gained = rec ? rec.gain : 0;
+  $('starBoostSum').textContent = '';
+  if (n <= 0) {
+    $('starCoinDisplay').textContent = '';
+  } else if (gained > 0) {
+    $('starCoinDisplay').textContent = `已记录 ${n} 颗星光 · 今日攒满 ${gained} 枚星光金币，已计入今日金币`;
+  } else {
+    $('starCoinDisplay').textContent = `已记录 ${n} 颗星光`;
+  }
 }
 
 // ===== 1.1 沉眠符咒渲染 =====
@@ -4271,7 +4344,7 @@ window.addEventListener('storage', function(e) {
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=20261206a').catch(function (e) {
+    navigator.serviceWorker.register('sw.js?v=20261206b').catch(function (e) {
       console.warn('Service Worker 注册失败:', e);
     });
   });
