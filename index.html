@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="沉眠符咒">
-<link rel="manifest" href="manifest.json?v=20261206b">
-<link rel="apple-touch-icon" href="icon-192.png?v=20261206b">
+<link rel="manifest" href="manifest.json?v=20261206c">
+<link rel="apple-touch-icon" href="icon-192.png?v=20261206c">
 <title>💤 沉眠符咒 - 金币系统+银行系统</title>
-<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261206b" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261206c" crossorigin="anonymous"></script>
 <style>
 /* ===== CSS 变量 ===== */
 :root {
@@ -77,6 +77,8 @@ body {
 }
 .date-nav .date-btns button:hover { background: var(--bg-card-2); color: var(--text); }
 .date-nav .date-btns button.today-btn { color: var(--accent-2); font-weight: 600; }
+/* 页面底部的日期导航：与顶部一致，增加一条分隔线 */
+.date-nav-bottom { margin: 18px 0 0; padding-top: 16px; border-top: 1px solid var(--border); }
 
 /* ===== 统计栏 ===== */
 .stats-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
@@ -695,6 +697,16 @@ select { min-width: 80px; }
           <div class="tenacity-section" id="workTenacitySection"></div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ===== 底部日期导航（省得回顶部切换） ===== -->
+  <div class="date-nav date-nav-bottom">
+    <input type="date" id="datePickerBottom">
+    <div class="date-btns">
+      <button onclick="shiftDate(-1)">‹ 前一天</button>
+      <button class="today-btn" onclick="goToday()">今天</button>
+      <button onclick="shiftDate(1)">后一天 ›</button>
     </div>
   </div>
 </div>
@@ -2559,6 +2571,7 @@ function renderAll() {
   renderTenacity();
   renderWorkBank();
   $('datePicker').value = currentDate;
+  if ($('datePickerBottom')) $('datePickerBottom').value = currentDate;
 }
 
 function renderStatsBar() {
@@ -4247,6 +4260,14 @@ $('datePicker').addEventListener('change', function() {
   renderAll();
 });
 
+// 底部日期导航：与顶部保持同步
+$('datePickerBottom').addEventListener('change', function() {
+  if (!this.value) return;
+  currentDate = this.value;
+  initDayData(currentDate);
+  renderAll();
+});
+
 // ===== 模块折叠 =====
 function toggleModule(bodyId) {
   const body = $(bodyId);
@@ -4344,7 +4365,7 @@ window.addEventListener('storage', function(e) {
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=20261206b').catch(function (e) {
+    navigator.serviceWorker.register('sw.js?v=20261206c').catch(function (e) {
       console.warn('Service Worker 注册失败:', e);
     });
   });
