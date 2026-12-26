@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="沉眠符咒">
-<link rel="manifest" href="manifest.json?v=20261227a">
-<link rel="apple-touch-icon" href="icon-192.png?v=20261227a">
+<link rel="manifest" href="manifest.json?v=20261227b">
+<link rel="apple-touch-icon" href="icon-192.png?v=20261227b">
 <title>💤 沉眠符咒 - 金币系统+银行系统</title>
-<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261227a" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261227b" crossorigin="anonymous"></script>
 <style>
 /* ===== CSS 变量 ===== */
 :root {
@@ -794,8 +794,25 @@ const DEFAULT_EXCHANGE_ITEMS = [
   { id: 'ex2', name: '买个盲盒', kind: 'tiered', cost: 0, per: 0, tiers: [ { upTo: 100, cost: 20 }, { upTo: Infinity, cost: 30 } ] },
   { id: 'ex4', name: '买点谷子', kind: 'per100', cost: 0, per: 10, tiers: [] },
   { id: 'ex5', name: '买骰子', kind: 'tiered', cost: 0, per: 0, tiers: [ { upTo: 200, cost: 20 }, { upTo: Infinity, cost: 40 } ] },
-  { id: 'ex6', name: '买手串或绿松石或水晶', kind: 'tiered', cost: 0, per: 0, tiers: [ { upTo: 100, cost: 10 }, { upTo: 300, cost: 20 }, { upTo: 500, cost: 30 }, { upTo: 800, cost: 40 }, { upTo: 1000, cost: 50 }, { upTo: Infinity, cost: 50 } ] }
+  { id: 'ex6', name: '买手串或绿松石或水晶', kind: 'tiered', cost: 0, per: 0, tiers: [ { upTo: 100, cost: 10 }, { upTo: 300, cost: 20 }, { upTo: 500, cost: 30 }, { upTo: 800, cost: 40 }, { upTo: 1000, cost: 50 }, { upTo: Infinity, cost: 50 } ] },
+  { id: 'exHanfu', name: '买汉服', kind: 'per100', cost: 0, per: 10, tiers: [] }
 ];
+
+// 老账本补齐新增的默认兑换物品（按 id/名称去重，不覆盖用户已有的自定义修改）
+// 每个版本只补一次：补完后用户若主动删除，不会在下次刷新时“复活”。
+const EXCHANGE_DEFAULT_REV = '20261227b';
+function ensureDefaultExchangeItems() {
+  if (store._exchangeDefaultRev === EXCHANGE_DEFAULT_REV) return false;
+  if (!Array.isArray(store._exchangeItems)) store._exchangeItems = [];
+  const items = store._exchangeItems;
+  let changed = false;
+  for (const def of DEFAULT_EXCHANGE_ITEMS) {
+    const exists = items.some(it => it && (it.id === def.id || it.name === def.name));
+    if (!exists) { items.push(JSON.parse(JSON.stringify(def))); changed = true; }
+  }
+  store._exchangeDefaultRev = EXCHANGE_DEFAULT_REV;
+  return true; // 标记也要落盘
+}
 
 // 计算某物品在给定金额下的消耗金币数
 function computeExchangeCost(item, amount) {
@@ -985,6 +1002,8 @@ function loadStore() {
   if (store._workYearSettlements === undefined) store._workYearSettlements = {};
   // 确保兑换树物品定义存在
   if (store._exchangeItems === undefined) store._exchangeItems = JSON.parse(JSON.stringify(DEFAULT_EXCHANGE_ITEMS));
+  // 默认物品更新后，给老账本补齐新物品（例如「买汉服」）
+  if (ensureDefaultExchangeItems()) _fixedTen = true;
   // 确保时光穿越技能全局记录存在
   if (store._timeTravel === undefined) store._timeTravel = { lastUseDate: '', lastResult: '' };
 
@@ -4381,7 +4400,7 @@ window.addEventListener('storage', function(e) {
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=20261227a').catch(function (e) {
+    navigator.serviceWorker.register('sw.js?v=20261227b').catch(function (e) {
       console.warn('Service Worker 注册失败:', e);
     });
   });
