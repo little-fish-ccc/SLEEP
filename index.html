@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="沉眠符咒">
-<link rel="manifest" href="manifest.json?v=20261206c">
-<link rel="apple-touch-icon" href="icon-192.png?v=20261206c">
+<link rel="manifest" href="manifest.json?v=20261227a">
+<link rel="apple-touch-icon" href="icon-192.png?v=20261227a">
 <title>💤 沉眠符咒 - 金币系统+银行系统</title>
-<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261206c" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261227a" crossorigin="anonymous"></script>
 <style>
 /* ===== CSS 变量 ===== */
 :root {
@@ -931,6 +931,22 @@ const CHORE_DEFS = {
   6: ['仔细洗头', '敷面膜'],           // 周六
   0: ['运动']                          // 周日
 };
+// 2026-12-27 起：洗头改为每周一、三、五、日；周六取消「仔细洗头」
+const CHORE_DEFS_V2 = {
+  1: ['运动', '洗头', '洗衣服'],
+  2: ['扫除', '食谱', '购物单'],
+  3: ['运动', '洗头', '洗衣服'],
+  4: [],
+  5: ['运动', '洗头', '洗衣服', '衣装'],
+  6: ['敷面膜'],
+  0: ['运动', '洗头']
+};
+const CHORE_RULE_CHANGE_DATE = '2026-12-27';
+function getChoreDefs(dateStr) {
+  const dow = getDayOfWeek(parseDate(dateStr));
+  const defs = (dateStr >= CHORE_RULE_CHANGE_DATE) ? CHORE_DEFS_V2 : CHORE_DEFS;
+  return defs[dow] || [];
+}
 
 // 技能判定
 function judgeSkill(roll, threshold) {
@@ -3098,7 +3114,7 @@ function renderChores() {
     dayDate.setDate(dayDate.getDate() + dow - 1);
     const dayStr = fmtDate(dayDate);
     const dayData = getDayData(dayStr);
-    const chores = CHORE_DEFS[dow % 7] || [];
+    const chores = getChoreDefs(dayStr);
 
     if (dow === 4) {
       // 周四: 无打卡项，自动完成逻辑（仅界面显示变化，规则不变）
@@ -3166,7 +3182,7 @@ function checkThursdayAuto(dateStr) {
     const dayStr = fmtDate(current);
     const dayData = getDayData(dayStr);
     const dow = current.getDay();
-    const chores = CHORE_DEFS[dow] || [];
+    const chores = getChoreDefs(dayStr);
 
     if (dow === 4) {
       // 如果是周四，递归检查
@@ -3201,7 +3217,7 @@ function updateChoreCoin(dateStr) {
     d.choreCoin = complete ? 1 : 0;
     return;
   }
-  const chores = CHORE_DEFS[dow] || [];
+  const chores = getChoreDefs(dateStr);
   if (chores.length === 0) { d.choreCoin = null; return; }
   if (!d.chores) d.chores = {};
   const allDone = chores.every(ch => d.chores[ch] === true);
@@ -4365,7 +4381,7 @@ window.addEventListener('storage', function(e) {
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=20261206c').catch(function (e) {
+    navigator.serviceWorker.register('sw.js?v=20261227a').catch(function (e) {
       console.warn('Service Worker 注册失败:', e);
     });
   });
