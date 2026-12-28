@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="沉眠符咒">
-<link rel="manifest" href="manifest.json?v=20261227b">
-<link rel="apple-touch-icon" href="icon-192.png?v=20261227b">
+<link rel="manifest" href="manifest.json?v=20261228a">
+<link rel="apple-touch-icon" href="icon-192.png?v=20261228a">
 <title>💤 沉眠符咒 - 金币系统+银行系统</title>
-<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261227b" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261228a" crossorigin="anonymous"></script>
 <style>
 /* ===== CSS 变量 ===== */
 :root {
@@ -800,7 +800,7 @@ const DEFAULT_EXCHANGE_ITEMS = [
 
 // 老账本补齐新增的默认兑换物品（按 id/名称去重，不覆盖用户已有的自定义修改）
 // 每个版本只补一次：补完后用户若主动删除，不会在下次刷新时“复活”。
-const EXCHANGE_DEFAULT_REV = '20261227b';
+const EXCHANGE_DEFAULT_REV = '20261228a';
 function ensureDefaultExchangeItems() {
   if (store._exchangeDefaultRev === EXCHANGE_DEFAULT_REV) return false;
   if (!Array.isArray(store._exchangeItems)) store._exchangeItems = [];
@@ -1887,6 +1887,15 @@ function prepareStreakBonus(dateStr) {
   return (dateStr >= PREP_RULE_CHANGE_DATE) ? 2 : 1;
 }
 
+// 入睡时间达标（≤00:00）：晚上 20:00–23:59，或正好 00:00（跨零点那一刻也算）
+function isFallAsleepOnTime(t) {
+  if (!t) return false;
+  const [h, m] = String(t).split(':').map(Number);
+  if (isNaN(h) || isNaN(m)) return false;
+  const totalMin = h * 60 + m;
+  return totalMin >= 20 * 60 || totalMin === 0;
+}
+
 function calcTenacityToday(dateStr) {
   // 检查三项连续打卡
   let t1 = 0, t2 = 0, t3 = 0;
@@ -1897,13 +1906,8 @@ function calcTenacityToday(dateStr) {
   // 打卡2: 连续3天准备睡觉时间达标（2026-09-13 前 ≤23:00 记 +1；之后 ≤22:30 记 +2）
   if (checkConsecutive(dateStr, 3, isPrepareSleepOnTime)) t2 = prepareStreakBonus(dateStr);
 
-  // 打卡3: 连续3天入睡时间<=00:00，且入睡时间在20:00-23:59范围内
-  if (checkConsecutive(dateStr, 3, (d) => {
-    if (!d.sleepFallAsleepTime) return false;
-    const [h, m] = d.sleepFallAsleepTime.split(':').map(Number);
-    const totalMin = h * 60 + m;
-    return totalMin >= 20 * 60 && totalMin <= 23 * 60 + 59;
-  })) t3 = 3;
+  // 打卡3: 连续3天入睡时间<=00:00（20:00–23:59 或正好 00:00）
+  if (checkConsecutive(dateStr, 3, (d) => isFallAsleepOnTime(d.sleepFallAsleepTime))) t3 = 3;
 
   const d = getDayData(dateStr);
 
@@ -3974,12 +3978,7 @@ function renderTenacity() {
   // 计算连续周期天数（每满3天清零，当前周期内显示 1/2/3）
   const durDays = getStreakCycleCount(currentDate, (d) => Number(d.sleepDuration) >= 450);
   const prepDays = getStreakCycleCount(currentDate, isPrepareSleepOnTime);
-  const fallDays = getStreakCycleCount(currentDate, (d) => {
-    if (!d.sleepFallAsleepTime) return false;
-    const [h, m] = d.sleepFallAsleepTime.split(':').map(Number);
-    const totalMin = h * 60 + m;
-    return totalMin >= 20 * 60 && totalMin <= 23 * 60 + 59;
-  });
+  const fallDays = getStreakCycleCount(currentDate, (d) => isFallAsleepOnTime(d.sleepFallAsleepTime));
 
   // 准备睡觉连击的文案随规则变更日切换（查看日决定显示哪条规则）
   const prepLabel = (currentDate >= PREP_RULE_CHANGE_DATE)
@@ -4400,7 +4399,7 @@ window.addEventListener('storage', function(e) {
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=20261227b').catch(function (e) {
+    navigator.serviceWorker.register('sw.js?v=20261228a').catch(function (e) {
       console.warn('Service Worker 注册失败:', e);
     });
   });
