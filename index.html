@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="沉眠符咒">
-<link rel="manifest" href="manifest.json?v=20261228a">
-<link rel="apple-touch-icon" href="icon-192.png?v=20261228a">
+<link rel="manifest" href="manifest.json?v=20261230a">
+<link rel="apple-touch-icon" href="icon-192.png?v=20261230a">
 <title>💤 沉眠符咒 - 金币系统+银行系统</title>
-<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261228a" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261230a" crossorigin="anonymous"></script>
 <style>
 /* ===== CSS 变量 ===== */
 :root {
@@ -800,7 +800,7 @@ const DEFAULT_EXCHANGE_ITEMS = [
 
 // 老账本补齐新增的默认兑换物品（按 id/名称去重，不覆盖用户已有的自定义修改）
 // 每个版本只补一次：补完后用户若主动删除，不会在下次刷新时“复活”。
-const EXCHANGE_DEFAULT_REV = '20261228a';
+const EXCHANGE_DEFAULT_REV = '20261230a';
 function ensureDefaultExchangeItems() {
   if (store._exchangeDefaultRev === EXCHANGE_DEFAULT_REV) return false;
   if (!Array.isArray(store._exchangeItems)) store._exchangeItems = [];
@@ -959,9 +959,23 @@ const CHORE_DEFS_V2 = {
   0: ['运动', '洗头']
 };
 const CHORE_RULE_CHANGE_DATE = '2026-12-27';
+// 2026-12-30 起：周五的「洗衣服」移到周日（周五只剩 运动+洗头+衣装；周日 运动+洗头+洗衣服）
+const CHORE_DEFS_V3 = {
+  1: ['运动', '洗头', '洗衣服'],
+  2: ['扫除', '食谱', '购物单'],
+  3: ['运动', '洗头', '洗衣服'],
+  4: [],
+  5: ['运动', '洗头', '衣装'],
+  6: ['敷面膜'],
+  0: ['运动', '洗头', '洗衣服']
+};
+const CHORE_RULE_CHANGE_DATE_V3 = '2026-12-30';
 function getChoreDefs(dateStr) {
   const dow = getDayOfWeek(parseDate(dateStr));
-  const defs = (dateStr >= CHORE_RULE_CHANGE_DATE) ? CHORE_DEFS_V2 : CHORE_DEFS;
+  let defs;
+  if (dateStr >= CHORE_RULE_CHANGE_DATE_V3) defs = CHORE_DEFS_V3;
+  else if (dateStr >= CHORE_RULE_CHANGE_DATE) defs = CHORE_DEFS_V2;
+  else defs = CHORE_DEFS;
   return defs[dow] || [];
 }
 
@@ -4399,7 +4413,7 @@ window.addEventListener('storage', function(e) {
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=20261228a').catch(function (e) {
+    navigator.serviceWorker.register('sw.js?v=20261230a').catch(function (e) {
       console.warn('Service Worker 注册失败:', e);
     });
   });
