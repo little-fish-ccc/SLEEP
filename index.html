@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="沉眠符咒">
-<link rel="manifest" href="manifest.json?v=20261230a">
-<link rel="apple-touch-icon" href="icon-192.png?v=20261230a">
+<link rel="manifest" href="manifest.json?v=20261231a">
+<link rel="apple-touch-icon" href="icon-192.png?v=20261231a">
 <title>💤 沉眠符咒 - 金币系统+银行系统</title>
-<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261230a" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261231a" crossorigin="anonymous"></script>
 <style>
 /* ===== CSS 变量 ===== */
 :root {
@@ -800,7 +800,7 @@ const DEFAULT_EXCHANGE_ITEMS = [
 
 // 老账本补齐新增的默认兑换物品（按 id/名称去重，不覆盖用户已有的自定义修改）
 // 每个版本只补一次：补完后用户若主动删除，不会在下次刷新时“复活”。
-const EXCHANGE_DEFAULT_REV = '20261230a';
+const EXCHANGE_DEFAULT_REV = '20261231a';
 function ensureDefaultExchangeItems() {
   if (store._exchangeDefaultRev === EXCHANGE_DEFAULT_REV) return false;
   if (!Array.isArray(store._exchangeItems)) store._exchangeItems = [];
@@ -1192,13 +1192,21 @@ function selfTest() {
     if (currentDate >= VOUCHER_RULE_CHANGE_DATE && (amt < 7 || amt > 10))
       problems.push(`使用韧性积分扣分超出 7~10 范围: ${amt}`);
   }
-  // 4) 当前年积分必须是确定性公式值（进行中=基数+分数，不含韧性×24）
+  // 4) 当前年积分必须是确定性公式值
+  //    · 进行中：基数 + 当年分数（不含韧性×倍率）
+  //    · 12-31 当天已年结算：基数 + 分数 + 当年韧性×倍率（结算值本身）
   const cy = Number(currentDate.split('-')[0]);
   const yp = calcSleepYearPoints(currentDate);
-  const expY = getYearBase(cy, true) + sumYearSleepScores(cy, currentDate);
+  const sleepSettled = (store._sleepYearSettlements || {})[cy] !== undefined;
+  const expY = sleepSettled
+    ? calcSleepSettlementScore(cy)
+    : (getYearBase(cy, true) + sumYearSleepScores(cy, currentDate));
   if (yp !== expY) problems.push(`当前年睡眠积分与公式不符: ${yp} vs ${expY}`);
   const wp = calcWorkYearPoints(currentDate);
-  const expW = getYearBase(cy, false) + sumYearWorkScores(cy, currentDate);
+  const workSettled = (store._workYearSettlements || {})[cy] !== undefined;
+  const expW = workSettled
+    ? calcWorkSettlementScore(cy)
+    : (getYearBase(cy, false) + sumYearWorkScores(cy, currentDate));
   if (wp !== expW) problems.push(`当前年工作积分与公式不符: ${wp} vs ${expW}`);
   return problems;
 }
@@ -4413,7 +4421,7 @@ window.addEventListener('storage', function(e) {
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=20261230a').catch(function (e) {
+    navigator.serviceWorker.register('sw.js?v=20261231a').catch(function (e) {
       console.warn('Service Worker 注册失败:', e);
     });
   });
