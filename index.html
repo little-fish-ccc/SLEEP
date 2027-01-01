@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="沉眠符咒">
-<link rel="manifest" href="manifest.json?v=20261231a">
-<link rel="apple-touch-icon" href="icon-192.png?v=20261231a">
+<link rel="manifest" href="manifest.json?v=20270101a">
+<link rel="apple-touch-icon" href="icon-192.png?v=20270101a">
 <title>💤 沉眠符咒 - 金币系统+银行系统</title>
-<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20261231a" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20270101a" crossorigin="anonymous"></script>
 <style>
 /* ===== CSS 变量 ===== */
 :root {
@@ -774,6 +774,7 @@ function getDayType(dateStr) {
   let hol = [], ovr = [];
   if (Y === 2025) { hol = HOLIDAYS_2025; ovr = WORKDAY_OVERRIDE_2025; }
   else if (Y === 2026) { hol = HOLIDAYS_2026; ovr = WORKDAY_OVERRIDE_2026; }
+  else if (Y === 2027) { hol = HOLIDAYS_2027; ovr = WORKDAY_OVERRIDE_2027; }
   if (hol.includes(dateStr)) return 'holiday';
   if (ovr.includes(dateStr)) return 'workday';
   const dow = getDayOfWeek(parseDate(dateStr));
@@ -800,7 +801,7 @@ const DEFAULT_EXCHANGE_ITEMS = [
 
 // 老账本补齐新增的默认兑换物品（按 id/名称去重，不覆盖用户已有的自定义修改）
 // 每个版本只补一次：补完后用户若主动删除，不会在下次刷新时“复活”。
-const EXCHANGE_DEFAULT_REV = '20261231a';
+const EXCHANGE_DEFAULT_REV = '20270101a';
 function ensureDefaultExchangeItems() {
   if (store._exchangeDefaultRev === EXCHANGE_DEFAULT_REV) return false;
   if (!Array.isArray(store._exchangeItems)) store._exchangeItems = [];
@@ -914,6 +915,25 @@ const HOLIDAYS_2026 = [
 // 2026年串休工作日（周末但按工作日计算）
 const WORKDAY_OVERRIDE_2026 = [
   '2026-09-20', '2026-10-10',                                                 // 国庆补班：9/20(周日)、10/10(周六)
+];
+
+// 2027年法定节假日（来源：国务院办公厅关于2027年部分节假日安排的通知，国办发明电〔2026〕10号）
+const HOLIDAYS_2027 = [
+  '2027-01-01','2027-01-02','2027-01-03',                                    // 元旦：1/1(周五)-1/3(周日)，3天
+  '2027-02-05','2027-02-06','2027-02-07','2027-02-08','2027-02-09',          // 春节：2/5(除夕)-2/13(周六)，9天
+  '2027-02-10','2027-02-11','2027-02-12','2027-02-13',
+  '2027-04-03','2027-04-04','2027-04-05',                                    // 清明：4/3(周六)-4/5(周一)，3天
+  '2027-05-01','2027-05-02','2027-05-03','2027-05-04','2027-05-05',          // 劳动节：5/1(周六)-5/5(周三)，5天
+  '2027-06-09',                                                               // 端午：6/9(周三)，1天
+  '2027-09-15',                                                               // 中秋：9/15(周三)，1天
+  '2027-10-01','2027-10-02','2027-10-03','2027-10-04','2027-10-05',          // 国庆：10/1(周五)-10/7(周四)，7天
+  '2027-10-06','2027-10-07',
+];
+// 2027年串休工作日（周末但按工作日计算）
+const WORKDAY_OVERRIDE_2027 = [
+  '2027-01-31', '2027-02-14',                                                 // 春节补班：1/31(周日)、2/14(周日)
+  '2027-05-08',                                                               // 劳动节补班：5/8(周六)
+  '2027-09-26', '2027-10-09',                                                 // 国庆补班：9/26(周日)、10/9(周六)
 ];
 
 // 身份映射
@@ -1634,14 +1654,26 @@ function calcWeekendHighQualityStreak(dateStr) {
   return { streak, bonus };
 }
 
-// 工作韧性总积分（排除指定日期当天的 _workTenacityToday）
+// 韧性总额的年度基数：INITIAL_* 只属于最早有数据的那一年；
+// 每年 12-31 年结算把当年韧性按倍率折换成年积分后，次年 1-1 起从 0 重新累计。
+function tenacityYearBase(dateStr, isWork) {
+  const y = Number(String(dateStr).slice(0, 4));
+  if (y !== getMinDataYear()) return 0;
+  const raw = isWork ? store._workTenacityBase : store._tenacityBase;
+  const init = isWork ? INITIAL_WORK_TENACITY : INITIAL_TENACITY;
+  return raw === undefined ? init : raw;
+}
+
+// 工作韧性总积分（排除指定日期当天的 _workTenacityToday，仅计该自然年）
 function calcTotalWorkTenacityExcl(dateStr) {
-  let total = (store._workTenacityBase === undefined) ? INITIAL_WORK_TENACITY : store._workTenacityBase;
+  const y = String(dateStr).slice(0, 4);
+  let total = tenacityYearBase(dateStr, true);
   for (const key in store) {
     if (key.startsWith('_')) continue;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) continue;
+    if (key.slice(0, 4) !== y) continue;
     if (key === dateStr) continue;
-    if (key > currentDate) continue;
+    if (key > dateStr) continue;
     const t = store[key]._workTenacityToday;
     if (t !== undefined && t !== null && !isNaN(t)) total += t;
   }
@@ -1675,10 +1707,12 @@ function calcTotalWorkTenacity() {
 }
 
 function calcTotalWorkTenacityAsOf(dateStr) {
-  let total = (store._workTenacityBase === undefined) ? INITIAL_WORK_TENACITY : store._workTenacityBase;
+  const y = String(dateStr).slice(0, 4);
+  let total = tenacityYearBase(dateStr, true);
   for (const key in store) {
     if (key.startsWith('_')) continue;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) continue;
+    if (key.slice(0, 4) !== y) continue;
     if (key > dateStr) continue;
     const t = store[key]._workTenacityToday;
     if (t !== undefined && t !== null && !isNaN(t)) total += t;
@@ -2140,10 +2174,12 @@ function calcTotalTenacity() {
 // 截止到指定日期（含）的韧性总额；用于年结算时按"该年 12-31"而非"今天"取数，
 // 避免往年结算把今年（及以后）的韧性也折算进去。
 function calcTotalTenacityAsOf(dateStr) {
-  let total = (store._tenacityBase === undefined) ? INITIAL_TENACITY : store._tenacityBase;
+  const y = String(dateStr).slice(0, 4);
+  let total = tenacityYearBase(dateStr, false);
   for (const key in store) {
     if (key.startsWith('_')) continue;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) continue;
+    if (key.slice(0, 4) !== y) continue;
     if (key > dateStr) continue;
     const t = store[key]._tenacityToday;
     if (t !== undefined && t !== null && !isNaN(t)) total += t;
@@ -4421,7 +4457,7 @@ window.addEventListener('storage', function(e) {
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=20261231a').catch(function (e) {
+    navigator.serviceWorker.register('sw.js?v=20270101a').catch(function (e) {
       console.warn('Service Worker 注册失败:', e);
     });
   });
