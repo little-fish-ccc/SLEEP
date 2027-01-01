@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="沉眠符咒">
-<link rel="manifest" href="manifest.json?v=20270101b">
-<link rel="apple-touch-icon" href="icon-192.png?v=20270101b">
+<link rel="manifest" href="manifest.json?v=20270101c">
+<link rel="apple-touch-icon" href="icon-192.png?v=20270101c">
 <title>💤 沉眠符咒 - 金币系统+银行系统</title>
-<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20270101b" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20270101c" crossorigin="anonymous"></script>
 <style>
 /* ===== CSS 变量 ===== */
 :root {
@@ -801,7 +801,7 @@ const DEFAULT_EXCHANGE_ITEMS = [
 
 // 老账本补齐新增的默认兑换物品（按 id/名称去重，不覆盖用户已有的自定义修改）
 // 每个版本只补一次：补完后用户若主动删除，不会在下次刷新时“复活”。
-const EXCHANGE_DEFAULT_REV = '20270101b';
+const EXCHANGE_DEFAULT_REV = '20270101c';
 function ensureDefaultExchangeItems() {
   if (store._exchangeDefaultRev === EXCHANGE_DEFAULT_REV) return false;
   if (!Array.isArray(store._exchangeItems)) store._exchangeItems = [];
@@ -835,6 +835,23 @@ function computeExchangeCost(item, amount) {
     return ts.length ? (Number(ts[ts.length - 1].cost) || 0) : 0;
   }
   return 0;
+}
+
+// 琐事改名迁移：2027-01-01 起周五「衣装」更名为「定着装」。
+// 仅迁移生效日及之后的日期，把旧名称下已打的勾复制到新名称，历史周五记录不动。
+function migrateChoreRename() {
+  let changed = false;
+  for (const k of Object.keys(store)) {
+    if (k.startsWith('_') || !/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
+    if (k < CHORE_RULE_CHANGE_DATE_V4) continue;
+    const d = store[k];
+    if (!d || !d.chores) continue;
+    if (d.chores['衣装'] === true && d.chores['定着装'] !== true) {
+      d.chores['定着装'] = true;
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 // 历史兑换记录重算：所有「每100元」类物品（如买点谷子）按新规则精确到个位向上取整。
@@ -990,10 +1007,22 @@ const CHORE_DEFS_V3 = {
   0: ['运动', '洗头', '洗衣服']
 };
 const CHORE_RULE_CHANGE_DATE_V3 = '2026-12-30';
+// 2027-01-01 起：周五的「衣装」更名为「定着装」（同一件事；旧打卡自动迁移）
+const CHORE_DEFS_V4 = {
+  1: ['运动', '洗头', '洗衣服'],
+  2: ['扫除', '食谱', '购物单'],
+  3: ['运动', '洗头', '洗衣服'],
+  4: [],
+  5: ['运动', '洗头', '定着装'],
+  6: ['敷面膜'],
+  0: ['运动', '洗头', '洗衣服']
+};
+const CHORE_RULE_CHANGE_DATE_V4 = '2027-01-01';
 function getChoreDefs(dateStr) {
   const dow = getDayOfWeek(parseDate(dateStr));
   let defs;
-  if (dateStr >= CHORE_RULE_CHANGE_DATE_V3) defs = CHORE_DEFS_V3;
+  if (dateStr >= CHORE_RULE_CHANGE_DATE_V4) defs = CHORE_DEFS_V4;
+  else if (dateStr >= CHORE_RULE_CHANGE_DATE_V3) defs = CHORE_DEFS_V3;
   else if (dateStr >= CHORE_RULE_CHANGE_DATE) defs = CHORE_DEFS_V2;
   else defs = CHORE_DEFS;
   return defs[dow] || [];
@@ -1094,6 +1123,8 @@ function loadStore() {
   // 自愈：兑换树「每100元」类物品（如买点谷子）的历史记录，统一按“精确到个位、向上取整”重算。
   // 例：51元旧算法减10枚 → 新算法减6枚。只改记录里的 cost，不动初始金币堆。
   if (migratePer100ExchangeCosts()) _fixedTen = true;
+  // 琐事改名迁移：2027-01-01 起周五「衣装」→「定着装」，旧勾选不丢
+  if (migrateChoreRename()) _fixedTen = true;
 
   // 无条件保证迁移：用“净化后”的当前状态重写一次 localStorage（派生值/幽灵天会被落盘前剥离）。
   // 不再依赖“是否检测到变化”——避免残留值碰巧相等时漏掉重写、导致自检一直报警。
@@ -4480,7 +4511,7 @@ window.addEventListener('storage', function(e) {
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=20270101b').catch(function (e) {
+    navigator.serviceWorker.register('sw.js?v=20270101c').catch(function (e) {
       console.warn('Service Worker 注册失败:', e);
     });
   });
