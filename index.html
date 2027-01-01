@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="沉眠符咒">
-<link rel="manifest" href="manifest.json?v=20270101a">
-<link rel="apple-touch-icon" href="icon-192.png?v=20270101a">
+<link rel="manifest" href="manifest.json?v=20270101b">
+<link rel="apple-touch-icon" href="icon-192.png?v=20270101b">
 <title>💤 沉眠符咒 - 金币系统+银行系统</title>
-<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20270101a" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20270101b" crossorigin="anonymous"></script>
 <style>
 /* ===== CSS 变量 ===== */
 :root {
@@ -801,7 +801,7 @@ const DEFAULT_EXCHANGE_ITEMS = [
 
 // 老账本补齐新增的默认兑换物品（按 id/名称去重，不覆盖用户已有的自定义修改）
 // 每个版本只补一次：补完后用户若主动删除，不会在下次刷新时“复活”。
-const EXCHANGE_DEFAULT_REV = '20270101a';
+const EXCHANGE_DEFAULT_REV = '20270101b';
 function ensureDefaultExchangeItems() {
   if (store._exchangeDefaultRev === EXCHANGE_DEFAULT_REV) return false;
   if (!Array.isArray(store._exchangeItems)) store._exchangeItems = [];
@@ -1205,6 +1205,7 @@ function selfTest() {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return false;
       const day = store[k];
       if (!day || !day.voucherExchanged) return false;
+      if (isAmnestyDay(k)) return false; // 特赦日（1月1日）自动豁免，不按抵押券扣分
       const v = calcTenacityToday(k).voucher;
       return v !== -voucherDeductionAmount(k);
     });
@@ -1404,13 +1405,21 @@ function getPrevDateStr(dateStr) {
 }
 
 // ===== 睡眠积分计算 =====
+// 特赦日：每年 1 月 1 日（记录的是跨年夜那一晚的睡眠，即两年交接）。
+// 当天自动视为「抵押券生效」：睡眠积分不扣不加（记 0），且不扣韧性积分；
+// 周统计中同样按抵押券抵扣处理（不计入周平均）。
+function isAmnestyDay(dateStr) {
+  return !!dateStr && /^\d{4}-01-01$/.test(String(dateStr));
+}
+
 // 传入的 dateStr 即该日期自身的睡眠数据，该日期的“昨日睡眠积分”基于这些数据计算
 function calcSleepScore(dateStr) {
   const d = getDayData(dateStr);
   if (!d.sleepDuration && d.sleepDuration !== 0) return { duration: 0, prepare: 0, bonus: 0, total: 0 };
 
   // 如果当天兑换了抵押券，该日睡眠积分不扣不加，但数据仍纳入周统计
-  if (d.voucherExchanged) return { duration: 0, prepare: 0, bonus: 0, total: 0 };
+  // 特赦日（1月1日）同样记 0 分
+  if (isAmnestyDay(dateStr) || d.voucherExchanged) return { duration: 0, prepare: 0, bonus: 0, total: 0 };
 
   const dur = Number(d.sleepDuration) || 0;
   let durationScore = 0;
@@ -1975,7 +1984,8 @@ function calcTenacityToday(dateStr) {
   //     · 02:00 之后每超 1 小时多扣 0.5 分（不满 1 小时按 1 小时算），封顶 10 分
   //       02:01–03:00 → 7.5；03:01–04:00 → 8；04:01–05:00 → 8.5；
   //       05:01–06:00 → 9；06:01–07:00 → 9.5；07:01 以后 → 10
-  const voucher = d.voucherExchanged ? -voucherDeductionAmount(dateStr) : 0;
+  // 特赦日（每年1月1日）：自动视为抵押券生效，但不扣分（即使勾了也不扣）
+  const voucher = (!isAmnestyDay(dateStr) && d.voucherExchanged) ? -voucherDeductionAmount(dateStr) : 0;
 
   // 贷款利息：勾选「贷款中」时，按当天填写的数额扣除韧性积分
   const loanAmt = d.loanActive ? (Number(d.loanInterest) || 0) : 0;
@@ -2039,7 +2049,7 @@ function getVoucherDays() {
   const days = Object.keys(store)
     .filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k))
     .sort();
-  const exchanged = days.filter(k => store[k] && store[k].voucherExchanged);
+  const exchanged = days.filter(k => store[k] && store[k].voucherExchanged && !isAmnestyDay(k));
   return { days, exchanged };
 }
 
@@ -2229,7 +2239,7 @@ function findLastVoucherDate(dateStr) {
     d.setDate(d.getDate() - i);
     const s = fmtDate(d);
     const day = getDayData(s);
-    if (day.voucherExchanged) {
+    if (day.voucherExchanged && !isAmnestyDay(s)) {
       return s;
     }
   }
@@ -2428,6 +2438,8 @@ function renderTimeTravelHtml() {
 // 该日是否“用抵押券抵扣了睡眠数据”：抵扣当天不参与周统计
 // （显示为“-”，周平均只用其余天数）。若时光穿越后你手动取消了勾选，该日自然恢复计入。
 function isVoucherOffset(dateStr) {
+  // 特赦日（每年1月1日）自动视为抵押券生效，同样不计入周统计
+  if (isAmnestyDay(dateStr)) return true;
   const d = getDayData(dateStr);
   return !!d.voucherExchanged;
 }
@@ -3737,8 +3749,12 @@ function showSleepScoreBreakdown() {
   const score = calcSleepScore(currentDate);
   const isToday = currentDate === todayStr();
   const title = isToday ? '今日睡眠积分分项' : '该日睡眠积分分项';
+  const amnestyNote = isAmnestyDay(currentDate)
+    ? `<div style="font-size:0.75rem;color:var(--orange);margin:4px 0 8px;">1月1日特赦日：自动视为抵押券生效，睡眠积分不扣不加</div>`
+    : '';
   showPopup(`
     <h3>${title}</h3>
+    ${amnestyNote}
     <div class="popup-row"><span>准备入睡时间积分</span><span style="color:${score.prepare >= 0 ? 'var(--green)' : 'var(--red)'}">${score.prepare >= 0 ? '+' : ''}${score.prepare}</span></div>
     <div class="popup-row"><span>睡眠时长积分</span><span style="color:${score.duration >= 0 ? 'var(--green)' : 'var(--red)'}">${score.duration >= 0 ? '+' : ''}${score.duration}</span></div>
     <div class="popup-row"><span>打卡加分</span><span style="color:var(--green)">+${score.bonus}</span></div>
@@ -4056,7 +4072,7 @@ function renderTenacity() {
       <div class="t-stat">
         <div class="t-label">是否使用韧性积分</div>
         <div class="t-value">
-          <input type="checkbox" id="voucherExchanged" onchange="onVoucherChange()" ${d.voucherExchanged ? 'checked' : ''} style="accent-color:var(--accent);">
+          <input type="checkbox" id="voucherExchanged" onchange="onVoucherChange()" ${(d.voucherExchanged || isAmnestyDay(currentDate)) ? 'checked' : ''} ${isAmnestyDay(currentDate) ? 'disabled' : ''} style="accent-color:var(--accent);">
         </div>
       </div>
       <div class="t-stat">
@@ -4070,8 +4086,11 @@ function renderTenacity() {
       </div>
     </div>`;
 
-  // 抵押券：勾了就扣本日 -10；时光穿越是否取消它由你手动回到那天改勾选框
-  if (d.voucherExchanged) {
+  // 特赦日：每年1月1日自动视为抵押券生效，不扣韧性积分
+  if (isAmnestyDay(currentDate)) {
+    html += `<div style="font-size:0.72rem;color:var(--orange);margin:4px 0 8px;padding-left:4px;">1月1日特赦日：自动视为抵押券生效，不扣韧性积分（睡眠积分记 0，也不计入周统计）</div>`;
+  } else if (d.voucherExchanged) {
+    // 抵押券：勾了就扣本日 -10；时光穿越是否取消它由你手动回到那天改勾选框
     html += `<div style="font-size:0.72rem;color:var(--orange);margin:4px 0 8px;padding-left:4px;">${voucherDeductionNote(currentDate)}</div>`;
   }
 
@@ -4167,6 +4186,8 @@ function renderTenacity() {
 }
 
 function onVoucherChange() {
+  // 特赦日自动生效且不可取消，勾选框仅作展示
+  if (isAmnestyDay(currentDate)) { renderTenacity(); return; }
   const d = getDayData(currentDate);
   d.voucherExchanged = $('voucherExchanged').checked;
   saveStore();
@@ -4209,7 +4230,9 @@ function showTenacityBreakdown() {
     <div class="popup-row"><span>连续3天睡眠≥7.5h</span><span>${tt.t1 ? '+1' : '0'}</span></div>
     <div class="popup-row"><span>${prepRowLabel}</span><span>${tt.t2 ? '+' + tt.t2 : '0'}</span></div>
     <div class="popup-row"><span>连续3天入睡时间≤00:00</span><span>${tt.t3 ? '+3' : '0'}</span></div>`;
-  if (tt.voucher) {
+  if (isAmnestyDay(currentDate)) {
+    popupHtml += `<div class="popup-row"><span>1月1日特赦日</span><span style="color:var(--orange)">视为抵押券生效，不扣分</span></div>`;
+  } else if (tt.voucher) {
     popupHtml += `<div class="popup-row"><span>使用抵押券</span><span style="color:var(--red)">${tt.voucher}</span></div>`;
   }
   if (tt.loan) {
@@ -4457,7 +4480,7 @@ window.addEventListener('storage', function(e) {
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=20270101a').catch(function (e) {
+    navigator.serviceWorker.register('sw.js?v=20270101b').catch(function (e) {
       console.warn('Service Worker 注册失败:', e);
     });
   });
