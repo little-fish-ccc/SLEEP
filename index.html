@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="沉眠符咒">
-<link rel="manifest" href="manifest.json?v=20270101c">
-<link rel="apple-touch-icon" href="icon-192.png?v=20270101c">
+<link rel="manifest" href="manifest.json?v=20270101d">
+<link rel="apple-touch-icon" href="icon-192.png?v=20270101d">
 <title>💤 沉眠符咒 - 金币系统+银行系统</title>
-<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20270101c" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js?v=20270101d" crossorigin="anonymous"></script>
 <style>
 /* ===== CSS 变量 ===== */
 :root {
@@ -801,7 +801,7 @@ const DEFAULT_EXCHANGE_ITEMS = [
 
 // 老账本补齐新增的默认兑换物品（按 id/名称去重，不覆盖用户已有的自定义修改）
 // 每个版本只补一次：补完后用户若主动删除，不会在下次刷新时“复活”。
-const EXCHANGE_DEFAULT_REV = '20270101c';
+const EXCHANGE_DEFAULT_REV = '20270101d';
 function ensureDefaultExchangeItems() {
   if (store._exchangeDefaultRev === EXCHANGE_DEFAULT_REV) return false;
   if (!Array.isArray(store._exchangeItems)) store._exchangeItems = [];
@@ -958,6 +958,25 @@ const IDENTITY_NAMES = {1:'守夜人',2:'炼金术士',3:'观众',4:'阅读者',
 
 // 前置身份任务
 const PRE_ID_TASKS = {1:'打扫卫生',2:'收纳整理',3:'断舍离',4:'修bug',5:'打电话',6:'研猫',7:'整理相册',8:'给家里买东西',9:'应急预案',10:'限定任务'};
+
+// 前置身份每周固定日默认预设（未手动更改时自动填入）：
+// 周二 → 1 打扫卫生；周六 → 10 限定任务；周日 → 7 整理相册
+const PRE_ID_DEFAULTS = { 2: 1, 6: 10, 0: 7 };
+function getPreIdDefault(dateStr) {
+  const dow = getDayOfWeek(parseDate(dateStr));
+  const v = PRE_ID_DEFAULTS[dow];
+  return v ? String(v) : '';
+}
+// 某日实际生效的前置身份：
+//   · 用户手动改过（preIdManual）→ 以手动值为准（包括清空，不再回落默认）
+//   · 已有值且未标记手动（旧数据）→ 保留原值
+//   · 否则 → 该星期几的默认预设（无预设置为空）
+function getPreIdIdentity(dateStr) {
+  const d = store[dateStr];
+  if (d && d.preIdManual) return (d.preIdIdentity === undefined || d.preIdIdentity === null) ? '' : String(d.preIdIdentity);
+  if (d && d.preIdIdentity !== undefined && d.preIdIdentity !== null && d.preIdIdentity !== '') return String(d.preIdIdentity);
+  return getPreIdDefault(dateStr);
+}
 
 // 沉眠符咒技能
 const SLEEP_SKILLS = [
@@ -2629,7 +2648,7 @@ function getIdentityStats(system) {
         else if (d.sleepSuccess === 'no') stats[id].fail++;
       }
     } else {
-      const id = Number(d.preIdIdentity);
+      const id = Number(getPreIdIdentity(key));
       if (id >= 1 && id <= 10) {
         if (d.preIdSuccess === 'yes') stats[id].success++;
         else if (d.preIdSuccess === 'no') stats[id].fail++;
@@ -3352,8 +3371,9 @@ function updateChoreCoin(dateStr) {
 function renderPreId() {
   const d = getDayData(currentDate);
 
-  $('preIdIdentity').value = d.preIdIdentity || '';
-  const taskId = Number(d.preIdIdentity);
+  const effPreId = getPreIdIdentity(currentDate);
+  $('preIdIdentity').value = effPreId;
+  const taskId = Number(effPreId);
   $('preIdTaskName').textContent = taskId ? (PRE_ID_TASKS[taskId] || '') : '';
 
   // 自定义任务
@@ -3600,6 +3620,7 @@ function onPreIdIdentityChange() {
   const val = $('preIdIdentity').value;
   const d = getDayData(currentDate);
   d.preIdIdentity = val;
+  d.preIdManual = true;   // 用户已手动更改：该日不再套用默认预设
   $('preIdTaskName').textContent = val ? (PRE_ID_TASKS[Number(val)] || '') : '';
   recalcPreIdCoin();
   saveStore();
@@ -4511,7 +4532,7 @@ window.addEventListener('storage', function(e) {
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js?v=20270101c').catch(function (e) {
+    navigator.serviceWorker.register('sw.js?v=20270101d').catch(function (e) {
       console.warn('Service Worker 注册失败:', e);
     });
   });
